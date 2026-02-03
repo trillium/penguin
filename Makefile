@@ -1,6 +1,6 @@
 # Makefile for beads project
 
-.PHONY: all build test bench bench-quick clean install help
+.PHONY: all build test test-watch bench bench-quick clean install help
 
 # Default target
 all: build
@@ -33,6 +33,11 @@ endif
 test:
 	@echo "Running tests..."
 	@TEST_COVER=1 ./scripts/test.sh
+
+# Continuous test runner — re-runs on file changes (requires gotestsum)
+# Install: go install gotest.tools/gotestsum@latest
+test-watch:
+	gotestsum --watch ./...
 
 # Run performance benchmarks (10K and 20K issue databases with automatic CPU profiling)
 # Generates CPU profile: internal/storage/sqlite/bench-cpu-<timestamp>.prof
@@ -71,6 +76,7 @@ help:
 	@echo "Beads Makefile targets:"
 	@echo "  make build        - Build the bd binary"
 	@echo "  make test         - Run all tests"
+	@echo "  make test-watch   - Continuous test runner (re-runs on file changes)"
 	@echo "  make bench        - Run performance benchmarks (generates CPU profiles)"
 	@echo "  make bench-quick  - Run quick benchmarks (shorter benchtime)"
 	@echo "  make install      - Install bd to ~/.local/bin (with codesign on macOS)"
