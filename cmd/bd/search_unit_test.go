@@ -308,3 +308,52 @@ func TestSearchCmd_StatusFilter_WithFake(t *testing.T) {
 		t.Errorf("output should contain issue title\nfull output:\n%s", output)
 	}
 }
+
+// TestSearchCmd_CompactFormat_WithFake verifies that search output uses the same
+// compact format as `bd list` — status icon, ID, priority, type, title (user story #8).
+//
+// Current search format: "test-001 [P0] [bug] open - Title"
+// Expected list format:  "○ test-001 [● P0] [bug] - Title"
+func TestSearchCmd_CompactFormat_WithFake(t *testing.T) {
+	fake := &testutil.FakeStorage{
+		SearchIssuesFunc: func(_ context.Context, _ string, _ types.IssueFilter) ([]*types.Issue, error) {
+			return []*types.Issue{
+				{ID: "test-040", Title: "Fix auth bug", Status: types.StatusOpen, Priority: 0, IssueType: types.TypeBug},
+				{ID: "test-041", Title: "Add auth cache", Status: types.StatusInProgress, Priority: 2, IssueType: types.TypeFeature},
+			}, nil
+		},
+		GetLabelsForIssuesFunc: func(_ context.Context, _ []string) (map[string][]string, error) {
+			return map[string][]string{}, nil
+		},
+	}
+
+	cleanup := setupSearchTest(t, fake)
+	defer cleanup()
+	resetSearchFlags(t)
+
+	output := captureStdout(t, func() error {
+		searchCmd.Run(searchCmd, []string{"auth"})
+		return nil
+	})
+
+	// Verify output uses formatIssueCompact style (same as list):
+	// Each issue line should contain "- Title" (compact format uses " - " separator)
+	// and should NOT contain status text like "open" or "in_progress" as words
+	// (list compact format shows status via icon, not text)
+
+	// The compact format should NOT include raw status text after type
+	if strings.Contains(output, "[bug] open") {
+		t.Errorf("output should not contain raw status text '[bug] open' (use status icon instead)\nfull output:\n%s", output)
+	}
+	if strings.Contains(output, "[feature] in_progress") {
+		t.Errorf("output should not contain raw status text '[feature] in_progress' (use status icon instead)\nfull output:\n%s", output)
+	}
+
+	// Should still contain the issue data
+	if !strings.Contains(output, "test-040") || !strings.Contains(output, "Fix auth bug") {
+		t.Errorf("output missing issue test-040\nfull output:\n%s", output)
+	}
+	if !strings.Contains(output, "test-041") || !strings.Contains(output, "Add auth cache") {
+		t.Errorf("output missing issue test-041\nfull output:\n%s", output)
+	}
+}
