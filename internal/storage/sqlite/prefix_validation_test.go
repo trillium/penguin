@@ -167,3 +167,69 @@ func TestPrefixValidationBatch(t *testing.T) {
 		})
 	}
 }
+
+func TestPrefixOverrideBypassesValidation(t *testing.T) {
+	tmpDir, err := os.MkdirTemp("", "beads-prefix-override-test-*")
+	if err != nil {
+		t.Fatalf("failed to create temp dir: %v", err)
+	}
+	defer os.RemoveAll(tmpDir)
+
+	dbPath := filepath.Join(tmpDir, "test.db")
+	ctx := context.Background()
+
+	store, err := New(ctx, dbPath)
+	if err != nil {
+		t.Fatalf("failed to create storage: %v", err)
+	}
+	defer store.Close()
+
+	// Set prefix to "myapp" - different from the IDs we'll create
+	if err := store.SetConfig(ctx, "issue_prefix", "myapp"); err != nil {
+		t.Fatalf("failed to set prefix: %v", err)
+	}
+
+	tests := []struct {
+		name           string
+		issueID        string
+		prefixOverride string
+		wantErr        bool
+	}{
+		{
+			name:           "mismatched prefix without override - rejected",
+			issueID:        "life-001",
+			prefixOverride: "",
+			wantErr:        true,
+		},
+		{
+			name:           "mismatched prefix with override - accepted",
+			issueID:        "life-002",
+			prefixOverride: "life",
+			wantErr:        false,
+		},
+		{
+			name:           "different bucket with override - accepted",
+			issueID:        "work-050",
+			prefixOverride: "work",
+			wantErr:        false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			issue := &types.Issue{
+				ID:             tt.issueID,
+				Title:          "Test " + tt.name,
+				Status:         types.StatusOpen,
+				Priority:       2,
+				IssueType:      types.TypeTask,
+				PrefixOverride: tt.prefixOverride,
+			}
+
+			err := store.CreateIssue(ctx, issue, "test-user")
+			if (err != nil) != tt.wantErr {
+				t.Errorf("CreateIssue() error = %v, wantErr %v", err, tt.wantErr)
+			}
+		})
+	}
+}

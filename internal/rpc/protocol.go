@@ -112,6 +112,8 @@ type CreateArgs struct {
 	// Time-based scheduling fields (GH#820)
 	DueAt      string `json:"due_at,omitempty"`      // Relative or ISO format due date
 	DeferUntil string `json:"defer_until,omitempty"` // Relative or ISO format defer date
+	// Prefix override for --force cross-prefix creation
+	PrefixOverride string `json:"prefix_override,omitempty"` // Bypass prefix validation (set by --force with explicit ID)
 }
 
 // UpdateArgs represents arguments for the update operation

@@ -21,6 +21,7 @@ import (
 	"github.com/steveyegge/beads/internal/timeparsing"
 	"github.com/steveyegge/beads/internal/types"
 	"github.com/steveyegge/beads/internal/ui"
+	"github.com/steveyegge/beads/internal/utils"
 	"github.com/steveyegge/beads/internal/validation"
 )
 
@@ -475,6 +476,15 @@ var createCmd = &cobra.Command{
 			externalRefPtr = &externalRef
 		}
 
+		// When --force is used with an explicit ID, compute PrefixOverride so the
+		// storage layer's prefix validation uses the ID's own prefix instead of
+		// the database-configured prefix. Without this, --force only bypasses
+		// the CLI-level check but the storage layer still rejects mismatched IDs.
+		var forcePrefix string
+		if forceCreate && explicitID != "" {
+			forcePrefix = utils.ExtractIssuePrefix(explicitID)
+		}
+
 		// If daemon is running, use RPC
 		if daemonClient != nil {
 			createArgs := &rpc.CreateArgs{
@@ -505,6 +515,7 @@ var createCmd = &cobra.Command{
 				EventPayload:       eventPayload,
 				DueAt:              formatTimeForRPC(dueAt),
 				DeferUntil:         formatTimeForRPC(deferUntil),
+				PrefixOverride:     forcePrefix,
 			}
 
 			resp, err := daemonClient.Create(createArgs)
@@ -564,6 +575,7 @@ var createCmd = &cobra.Command{
 			Payload:            eventPayload,
 			DueAt:              dueAt,
 			DeferUntil:         deferUntil,
+			PrefixOverride:     forcePrefix,
 		}
 
 		ctx := rootCtx

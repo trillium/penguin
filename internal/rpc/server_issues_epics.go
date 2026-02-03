@@ -320,6 +320,8 @@ func (s *Server) handleCreate(req *Request) Response {
 		// Time-based scheduling (GH#820, GH#950, GH#952)
 		DueAt:      dueAt,
 		DeferUntil: deferUntil,
+		// Cross-prefix creation via --force
+		PrefixOverride: createArgs.PrefixOverride,
 	}
 	
 	// Check if any dependencies are discovered-from type
