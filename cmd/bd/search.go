@@ -357,21 +357,13 @@ func outputSearchResults(issues []*types.Issue, query string, longFormat bool) {
 			fmt.Println()
 		}
 	} else {
-		// Compact format: one line per issue
+		// Compact format: reuse the same format as bd list
 		fmt.Printf("Found %d issues matching '%s':\n", len(issues), query)
+		var buf strings.Builder
 		for _, issue := range issues {
-			labelsStr := ""
-			if len(issue.Labels) > 0 {
-				labelsStr = fmt.Sprintf(" %v", issue.Labels)
-			}
-			assigneeStr := ""
-			if issue.Assignee != "" {
-				assigneeStr = fmt.Sprintf(" @%s", issue.Assignee)
-			}
-			fmt.Printf("%s [P%d] [%s] %s%s%s - %s\n",
-				issue.ID, issue.Priority, issue.IssueType, issue.Status,
-				assigneeStr, labelsStr, issue.Title)
+			formatIssueCompact(&buf, issue, issue.Labels, nil, nil)
 		}
+		fmt.Print(buf.String())
 	}
 }
 
