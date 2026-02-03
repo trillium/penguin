@@ -25,12 +25,14 @@ func setupSearchTest(t *testing.T, fake *testutil.FakeStorage) func() {
 	origDaemon := daemonClient
 	origJSON := jsonOutput
 	origStale := allowStale
+	origNoAutoImport := noAutoImport
 
 	store = fake
 	rootCtx, rootCancel = context.WithCancel(context.Background())
 	daemonClient = nil
 	allowStale = true
 	jsonOutput = false
+	noAutoImport = true
 
 	return func() {
 		store = origStore
@@ -39,6 +41,7 @@ func setupSearchTest(t *testing.T, fake *testutil.FakeStorage) func() {
 		daemonClient = origDaemon
 		jsonOutput = origJSON
 		allowStale = origStale
+		noAutoImport = origNoAutoImport
 		searchTestMu.Unlock()
 	}
 }
