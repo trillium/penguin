@@ -209,3 +209,102 @@ func TestSearchCmd_ByDescription_WithFake(t *testing.T) {
 		t.Errorf("output should show match count\nfull output:\n%s", output)
 	}
 }
+
+// TestSearchCmd_IncludesClosedByDefault_WithFake verifies that search returns both
+// open and closed issues when no --status flag is given (user story #5).
+func TestSearchCmd_IncludesClosedByDefault_WithFake(t *testing.T) {
+	openIssue := &types.Issue{
+		ID: "test-020", Title: "Auth login flow", Status: types.StatusOpen,
+		Priority: 1, IssueType: types.TypeFeature,
+	}
+	closedIssue := &types.Issue{
+		ID: "test-021", Title: "Auth token refresh", Status: types.StatusClosed,
+		Priority: 2, IssueType: types.TypeBug,
+	}
+
+	var receivedFilter types.IssueFilter
+
+	fake := &testutil.FakeStorage{
+		SearchIssuesFunc: func(_ context.Context, _ string, filter types.IssueFilter) ([]*types.Issue, error) {
+			receivedFilter = filter
+			return []*types.Issue{openIssue, closedIssue}, nil
+		},
+		GetLabelsForIssuesFunc: func(_ context.Context, _ []string) (map[string][]string, error) {
+			return map[string][]string{}, nil
+		},
+	}
+
+	cleanup := setupSearchTest(t, fake)
+	defer cleanup()
+	resetSearchFlags(t)
+
+	output := captureStdout(t, func() error {
+		searchCmd.Run(searchCmd, []string{"auth"})
+		return nil
+	})
+
+	// Filter should NOT have Status set (no default filtering)
+	if receivedFilter.Status != nil {
+		t.Errorf("search should not set default Status filter, got %q", *receivedFilter.Status)
+	}
+
+	// Filter should NOT exclude any statuses (unlike list which excludes closed)
+	if len(receivedFilter.ExcludeStatus) > 0 {
+		t.Errorf("search should not exclude any statuses by default, got ExcludeStatus=%v", receivedFilter.ExcludeStatus)
+	}
+
+	// Both open and closed issues should appear in output
+	if !strings.Contains(output, "test-020") {
+		t.Errorf("output should contain open issue 'test-020'\nfull output:\n%s", output)
+	}
+	if !strings.Contains(output, "test-021") {
+		t.Errorf("output should contain closed issue 'test-021'\nfull output:\n%s", output)
+	}
+	if !strings.Contains(output, "Found 2 issues") {
+		t.Errorf("output should show both issues\nfull output:\n%s", output)
+	}
+}
+
+// TestSearchCmd_StatusFilter_WithFake verifies that --status flag correctly
+// narrows search results (user story #7).
+func TestSearchCmd_StatusFilter_WithFake(t *testing.T) {
+	var receivedFilter types.IssueFilter
+
+	fake := &testutil.FakeStorage{
+		SearchIssuesFunc: func(_ context.Context, _ string, filter types.IssueFilter) ([]*types.Issue, error) {
+			receivedFilter = filter
+			return []*types.Issue{
+				{ID: "test-030", Title: "Resume parser", Status: types.StatusInProgress, Priority: 1, IssueType: types.TypeFeature},
+			}, nil
+		},
+		GetLabelsForIssuesFunc: func(_ context.Context, _ []string) (map[string][]string, error) {
+			return map[string][]string{}, nil
+		},
+	}
+
+	cleanup := setupSearchTest(t, fake)
+	defer cleanup()
+	resetSearchFlags(t)
+	_ = searchCmd.Flags().Set("status", "in_progress")
+
+	output := captureStdout(t, func() error {
+		searchCmd.Run(searchCmd, []string{"resume"})
+		return nil
+	})
+
+	// Filter should have Status set to in_progress
+	if receivedFilter.Status == nil {
+		t.Fatal("search with --status should set Status filter")
+	}
+	if *receivedFilter.Status != types.StatusInProgress {
+		t.Errorf("Status filter = %q, want %q", *receivedFilter.Status, types.StatusInProgress)
+	}
+
+	// Result should appear
+	if !strings.Contains(output, "test-030") {
+		t.Errorf("output should contain matching issue\nfull output:\n%s", output)
+	}
+	if !strings.Contains(output, "Resume parser") {
+		t.Errorf("output should contain issue title\nfull output:\n%s", output)
+	}
+}
