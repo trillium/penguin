@@ -156,3 +156,56 @@ func TestSearchCmd_ByTitle_WithFake(t *testing.T) {
 		})
 	}
 }
+
+// TestSearchCmd_ByDescription_WithFake verifies that search finds issues where the
+// query matches description text even when titles don't match (user story #2).
+func TestSearchCmd_ByDescription_WithFake(t *testing.T) {
+	// The fake simulates the storage layer returning a match on description content.
+	// At the command layer we verify the query is passed through and results display.
+	descriptionMatch := &types.Issue{
+		ID:          "test-010",
+		Title:       "Productivity system research",
+		Description: "Review David Allen's Getting Things Done methodology",
+		Status:      types.StatusOpen,
+		Priority:    2,
+		IssueType:   types.TypeTask,
+	}
+
+	var receivedQuery string
+
+	fake := &testutil.FakeStorage{
+		SearchIssuesFunc: func(_ context.Context, query string, _ types.IssueFilter) ([]*types.Issue, error) {
+			receivedQuery = query
+			// Simulate storage finding the match in description
+			return []*types.Issue{descriptionMatch}, nil
+		},
+		GetLabelsForIssuesFunc: func(_ context.Context, _ []string) (map[string][]string, error) {
+			return map[string][]string{}, nil
+		},
+	}
+
+	cleanup := setupSearchTest(t, fake)
+	defer cleanup()
+	resetSearchFlags(t)
+
+	output := captureStdout(t, func() error {
+		searchCmd.Run(searchCmd, []string{"David", "Allen"})
+		return nil
+	})
+
+	// Query should be joined from positional args
+	if receivedQuery != "David Allen" {
+		t.Errorf("SearchIssues received query %q, want %q", receivedQuery, "David Allen")
+	}
+
+	// Result should appear even though title doesn't contain "David Allen"
+	if !strings.Contains(output, "test-010") {
+		t.Errorf("output should contain issue ID 'test-010'\nfull output:\n%s", output)
+	}
+	if !strings.Contains(output, "Productivity system research") {
+		t.Errorf("output should contain issue title\nfull output:\n%s", output)
+	}
+	if !strings.Contains(output, "Found 1 issues matching 'David Allen'") {
+		t.Errorf("output should show match count\nfull output:\n%s", output)
+	}
+}
