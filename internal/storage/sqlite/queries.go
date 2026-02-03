@@ -1796,9 +1796,9 @@ func (s *SQLiteStorage) SearchIssues(ctx context.Context, query string, filter t
 	args := []interface{}{}
 
 	if query != "" {
-		whereClauses = append(whereClauses, "(title LIKE ? OR description LIKE ? OR id LIKE ?)")
+		whereClauses = append(whereClauses, "(title LIKE ? OR description LIKE ? OR id LIKE ? OR notes LIKE ? OR id IN (SELECT issue_id FROM labels WHERE label LIKE ?))")
 		pattern := "%" + query + "%"
-		args = append(args, pattern, pattern, pattern)
+		args = append(args, pattern, pattern, pattern, pattern, pattern)
 	}
 
 	if filter.TitleSearch != "" {
